@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Эволюция формы клетки от N вирусов</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f1117; color: #e0e0e0; min-height: 100vh; }
+
+  header {
+    background: #1a1d27; border-bottom: 1px solid #2a2d3e; padding: 18px 32px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+  header h1 { font-size: 1.2rem; font-weight: 600; color: #fff; }
+  header p  { font-size: 0.78rem; color: #6b7280; margin-top: 3px; }
+  .nav-links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .nav-links a {
+    color: #6b7280; text-decoration: none; font-size: 0.85rem;
+    padding: 5px 12px; border-radius: 6px; border: 1px solid transparent; transition: all 0.15s;
+  }
+  .nav-links a:hover { color: #e0e0e0; border-color: #2a2d3e; }
+  .nav-links a.active { color: #fff; background: #1e3a8a; border-color: #4f7af8; }
+
+  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 70px); }
+
+  .sidebar { background: #1a1d27; border-right: 1px solid #2a2d3e; padding: 22px 18px 32px; overflow-y: auto; }
+  .section-title {
+    font-size: 0.68rem; font-weight: 600; color: #6b7280;
+    text-transform: uppercase; letter-spacing: 0.08em; margin: 22px 0 10px;
+  }
+  .section-title:first-child { margin-top: 0; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: flex; justify-content: space-between; font-size: 0.82rem; color: #c0c4cc; margin-bottom: 5px; }
+  .field label span { color: #6b7280; font-size: 0.74rem; }
+  .field label .val { color: #4f7af8; font-weight: 600; }
+  .field input[type=number] {
+    width: 100%; background: #0f1117; border: 1px solid #2a2d3e; border-radius: 6px;
+    color: #e0e0e0; padding: 7px 10px; font-size: 0.85rem; outline: none; transition: border-color 0.15s;
+  }
+  .field input[type=number]:focus { border-color: #4f7af8; }
+  input[type=range] { width: 100%; accent-color: #2563eb; cursor: pointer; }
+
+  .run-btn {
+    width: 100%; background: #2563eb; border: none; border-radius: 8px; color: #fff;
+    font-size: 0.9rem; font-weight: 600; padding: 11px; cursor: pointer; margin-top: 16px; transition: background 0.15s;
+  }
+  .run-btn:hover { background: #1d4ed8; }
+  .divider { border: none; border-top: 1px solid #2a2d3e; margin: 18px 0; }
+
+  .main { padding: 24px 28px; overflow-y: auto; }
+
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 24px;
+  }
+  .stat-card { background: #1a1d27; border: 1px solid #2a2d3e; border-radius: 8px; padding: 13px 15px; }
+  .stat-card .label { font-size: 0.72rem; color: #6b7280; margin-bottom: 5px; }
+  .stat-card .value { font-size: 1.05rem; font-weight: 600; color: #e0e0e0; }
+  .stat-card .unit { font-size: 0.7rem; color: #6b7280; margin-left: 3px; }
+
+  .plot-section { margin-bottom: 24px; }
+  .plot-label {
+    font-size: 0.73rem; color: #6b7280; text-transform: uppercase;
+    letter-spacing: 0.07em; margin-bottom: 10px;
+  }
+  .plot-box { width: 100%; border-radius: 8px; border: 1px solid #2a2d3e; overflow: hidden; background: #1a1d27; }
+  .plots-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+
+  .formula-box {
+    background: #1a1d27; border: 1px solid #2a2d3e; border-radius: 8px;
+    padding: 16px 18px; margin-bottom: 24px; font-size: 0.82rem; line-height: 1.9; color: #c0c4cc;
+  }
+  .formula-box .f-title {
+    font-size: 0.7rem; font-weight: 600; color: #6b7280;
+    text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px;
+  }
+  .formula-box code {
+    font-family: 'Consolas', monospace; color: #93c5fd; background: #0f1117; padding: 2px 6px; border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Эволюция формы клетки от числа вирусов N</h1>
+    <p>Линейный переход норма → патология · E на крайней точке</p>
+  </div>
+  <div class="nav-links">
+    <a href="/">Потенциал вирусов</a>
+    <a href="/dynamics">Динамика</a>
+    <a href="/E_distribution">Распределение E</a>
+    <a href="/shape_evolution" class="active">Форма от N</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+
+    <div class="section-title">Норма (N = 0)</div>
+    <div class="field">
+      <label>a_норм (ось X) <span>мкм</span></label>
+      <input type="number" id="p-an" value="0.20" step="0.01" min="0.01">
+    </div>
+    <div class="field">
+      <label>b_норм (ось Y) <span>мкм</span></label>
+      <input type="number" id="p-bn" value="3.75" step="0.01" min="0.01">
+    </div>
+    <div class="field">
+      <label>c_норм (ось Z) <span>мкм</span></label>
+      <input type="number" id="p-cn" value="3.75" step="0.01" min="0.01">
+    </div>
+    <div class="field">
+      <label>Заряд q_норм <span>Кл</span></label>
+      <input type="number" id="p-qn" value="5.93e-14" step="1e-15">
+    </div>
+
+    <div class="section-title">Патология (N = N_пат)</div>
+    <div class="field">
+      <label>a_пат (ось X) <span>мкм</span></label>
+      <input type="number" id="p-ap" value="5.06" step="0.01" min="0.01">
+    </div>
+    <div class="field">
+      <label>b_пат (ось Y) <span>мкм</span></label>
+      <input type="number" id="p-bp" value="2.32" step="0.01" min="0.01">
+    </div>
+    <div class="field">
+      <label>c_пат (ось Z) <span>мкм</span></label>
+      <input type="number" id="p-cp" value="0.20" step="0.01" min="0.01">
+    </div>
+    <div class="field">
+      <label>Заряд q_пат <span>Кл</span></label>
+      <input type="number" id="p-qp" value="4.95e-14" step="1e-15">
+    </div>
+
+    <div class="section-title">Среда / диапазон</div>
+    <div class="field">
+      <label>Диэл. проницаемость ε <span></span></label>
+      <input type="number" id="p-eps" value="80" step="1" min="1">
+    </div>
+    <div class="field">
+      <label>N_пат (полная патология) <span>шт.</span></label>
+      <input type="number" id="p-npat" value="1545" step="1" min="1">
+    </div>
+
+    <hr class="divider">
+
+    <div class="section-title">Текущее число вирусов</div>
+    <div class="field">
+      <label>N <span class="val" id="v-n">1545</span></label>
+      <input type="range" id="p-n" min="0" max="1545" step="5" value="1545" oninput="updateCurrent()">
+    </div>
+
+    <button class="run-btn" onclick="recompute()">Пересчитать</button>
+
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main" id="main"></main>
+
+</div>
+
+<script>
+// ── константы и хелперы ───────────────────────────────────────────────────────
+const eps0 = 8.85e-12;
+const DARK_BG = '#1a1d27', DARK_PLOT = '#12151f', FONT_CLR = '#c0c4cc', GRID_CLR = '#2a2d3e';
+
+function linspace(a, b, n) {
+  const arr = [];
+  for (let i = 0; i < n; i++) arr.push(a + (b - a) * i / (n - 1));
+  return arr;
+}
+function val(id) { return parseFloat(document.getElementById(id).value); }
+function lerp(x0, x1, t) { return x0 + (x1 - x0) * t; }
+
+// ── модель ────────────────────────────────────────────────────────────────────
+// Форма меняется ЛИНЕЙНО от нормы (N=0) к патологии (N=N_пат):
+//   a(N) = a_норм + (a_пат − a_норм)·(N/N_пат),  аналогично b, c, q.
+// Крайняя (самая удалённая) точка — вершина наибольшей полуоси.
+// Поле в вершине оси: E = q / (4π · (произведение двух других полуосей) · ε·ε₀).
+function modelParams() {
+  return {
+    a_norm: val('p-an') * 1e-6, b_norm: val('p-bn') * 1e-6, c_norm: val('p-cn') * 1e-6,
+    a_pat:  val('p-ap') * 1e-6, b_pat:  val('p-bp') * 1e-6, c_pat:  val('p-cp') * 1e-6,
+    q_norm: val('p-qn'), q_pat: val('p-qp'),
+    eps: val('p-eps'), N_pat: Math.max(1, val('p-npat')),
+  };
+}
+
+function shapeAtN(N, P) {
+  const t = Math.min(1, Math.max(0, N / P.N_pat));
+  const a = lerp(P.a_norm, P.a_pat, t);
+  const b = lerp(P.b_norm, P.b_pat, t);
+  const c = lerp(P.c_norm, P.c_pat, t);
+  const q = lerp(P.q_norm, P.q_pat, t);
+
+  // крайняя точка = вершина наибольшей полуоси
+  const axes = [{v: a, name: 'X'}, {v: b, name: 'Y'}, {v: c, name: 'Z'}].sort((u, w) => w.v - u.v);
+  const longest = axes[0];
+  const o1 = axes[1].v, o2 = axes[2].v;
+  const E_edge = q / (4 * Math.PI * o1 * o2 * P.eps * eps0);  // поле на крайней точке
+
+  const V = (4/3) * Math.PI * a * b * c;
+  return { N, t, a, b, c, q, V, E_edge, longestAxis: longest.name, longestVal: longest.v };
+}
+
+// контур сечения XZ (x = a·cos φ, z = c·sin φ), цвет = локальное E
+function contourXZ(a, b, c, q, eps) {
+  const phi = linspace(0, 2*Math.PI, 240);
+  const xs = [], zs = [], E = [];
+  phi.forEach(t => {
+    const x = a * Math.cos(t), z = c * Math.sin(t);
+    const denom = Math.sqrt(x*x / Math.pow(a,4) + z*z / Math.pow(c,4));
+    const sigma = q / (4*Math.PI * a * b * c) / denom;
+    xs.push(x); zs.push(z); E.push(sigma / (eps * eps0));
+  });
+  return { xs, zs, E };
+}
+
+function plotLayout(title, xlab, ylab) {
+  return {
+    title: { text: title, font: { color: FONT_CLR, size: 13 } },
+    paper_bgcolor: DARK_BG, plot_bgcolor: DARK_PLOT,
+    font: { color: FONT_CLR, size: 11 },
+    margin: { l: 60, r: 20, t: 20, b: 50 },
+    xaxis: { title: xlab, gridcolor: GRID_CLR, zerolinecolor: GRID_CLR },
+    yaxis: { title: ylab, gridcolor: GRID_CLR, zerolinecolor: GRID_CLR },
+  };
+}
+
+// ── статическая часть (графики vs N) ──────────────────────────────────────────
+function recompute() {
+  const P = modelParams();
+
+  // слайдер 0..N_pat
+  const slider = document.getElementById('p-n');
+  slider.max = P.N_pat;
+  if (parseFloat(slider.value) > P.N_pat) slider.value = P.N_pat;
+
+  const Ns = linspace(0, P.N_pat, 200);
+  const rows = Ns.map(N => shapeAtN(N, P));
+
+  document.getElementById('main').innerHTML = `
+    <div class="stats-grid" id="stat-cards"></div>
+
+    <div class="formula-box">
+      <div class="f-title">Модель</div>
+      Линейный переход формы: <code>a(N) = a_норм + (a_пат − a_норм)·N/N_пат</code> (так же b, c, q)<br>
+      Крайняя точка — вершина наибольшей полуоси.<br>
+      Поле на крайней точке: <code>E = q / (4π · (две другие полуоси) · ε·ε₀)</code>
+    </div>
+
+    <div class="plot-section">
+      <div class="plot-label">Форма клетки в сечении XZ (двигайте ползунок N слева)</div>
+      <div class="plot-box" id="plt-shape" style="height:420px"></div>
+    </div>
+
+    <div class="plots-2col">
+      <div>
+        <div class="plot-label">E на крайней точке vs N</div>
+        <div class="plot-box" id="plt-EN" style="height:360px"></div>
+      </div>
+      <div>
+        <div class="plot-label">Полуоси a, b, c vs N</div>
+        <div class="plot-box" id="plt-abc" style="height:360px"></div>
+      </div>
+    </div>
+  `;
+
+  // ── E vs N ──────────────────────────────────────────────────────────────────
+  Plotly.newPlot('plt-EN', [{
+    x: Ns, y: rows.map(r => r.E_edge * 1e-3),
+    mode: 'lines', name: 'E на крайней точке',
+    line: { color: '#4f7af8', width: 2.8 },
+  }], {
+    ...plotLayout('', 'Число вирусов N', 'E на крайней точке, кВ/м'),
+    showlegend: false,
+  }, { responsive: true, displaylogo: false });
+
+  // ── a, b, c vs N ────────────────────────────────────────────────────────────
+  Plotly.newPlot('plt-abc', [
+    { x: Ns, y: rows.map(r => r.a*1e6), mode: 'lines', name: 'a (X)', line: { color: '#f472b6', width: 2.5 } },
+    { x: Ns, y: rows.map(r => r.b*1e6), mode: 'lines', name: 'b (Y)', line: { color: '#34d399', width: 2.5 } },
+    { x: Ns, y: rows.map(r => r.c*1e6), mode: 'lines', name: 'c (Z)', line: { color: '#fbbf24', width: 2.5 } },
+  ], {
+    ...plotLayout('', 'Число вирусов N', 'Полуось, мкм'),
+    showlegend: true,
+    legend: { bgcolor: DARK_BG, bordercolor: GRID_CLR, borderwidth: 1 },
+  }, { responsive: true, displaylogo: false });
+
+  updateCurrent();
+}
+
+// ── текущий N (слайдер) ───────────────────────────────────────────────────────
+function updateCurrent() {
+  const P = modelParams();
+  const N = parseFloat(document.getElementById('p-n').value);
+  document.getElementById('v-n').textContent = N;
+
+  const s = shapeAtN(N, P);
+  const um = 1e6;
+
+  const cards = document.getElementById('stat-cards');
+  if (cards) {
+    cards.innerHTML = `
+      <div class="stat-card"><div class="label">Число вирусов N</div>
+        <div class="value">${N}<span class="unit">шт.</span></div></div>
+      <div class="stat-card"><div class="label">Заряд q(N)</div>
+        <div class="value">${s.q.toExponential(2)}<span class="unit">Кл</span></div></div>
+      <div class="stat-card"><div class="label">a (ось X)</div>
+        <div class="value">${(s.a*um).toFixed(2)}<span class="unit">мкм</span></div></div>
+      <div class="stat-card"><div class="label">b (ось Y)</div>
+        <div class="value">${(s.b*um).toFixed(2)}<span class="unit">мкм</span></div></div>
+      <div class="stat-card"><div class="label">c (ось Z)</div>
+        <div class="value">${(s.c*um).toFixed(2)}<span class="unit">мкм</span></div></div>
+      <div class="stat-card"><div class="label">E на крайней точке (ось ${s.longestAxis})</div>
+        <div class="value">${(s.E_edge*1e-3).toFixed(1)}<span class="unit">кВ/м</span></div></div>
+      <div class="stat-card"><div class="label">Объём V</div>
+        <div class="value">${(s.V*1e18).toFixed(2)}<span class="unit">мкм³</span></div></div>
+    `;
+  }
+
+  // форма в сечении XZ
+  const cur = contourXZ(s.a, s.b, s.c, s.q, P.eps);
+  const thetaN = linspace(0, 2*Math.PI, 240);
+  const nx = thetaN.map(t => P.a_norm * Math.cos(t) * um);
+  const nz = thetaN.map(t => P.c_norm * Math.sin(t) * um);
+
+  // крайняя точка в плоскости XZ: вершина большей из (a, c)
+  const inPlaneA = s.a >= s.c;
+  const tipX = inPlaneA ? [ s.a*um, -s.a*um] : [0, 0];
+  const tipZ = inPlaneA ? [0, 0] : [ s.c*um, -s.c*um];
+
+  const traces = [
+    {
+      x: nx, y: nz, mode: 'lines', name: 'Норма (контур)',
+      line: { color: '#6b7280', width: 1.5, dash: 'dash' }, hoverinfo: 'skip',
+    },
+    {
+      x: cur.xs.map(v => v*um), y: cur.zs.map(v => v*um),
+      mode: 'markers', name: 'Текущая форма',
+      marker: {
+        color: cur.E.map(e => e*1e-3), colorscale: 'Plasma', size: 6,
+        colorbar: { title: 'E, кВ/м', tickfont: { color: FONT_CLR }, titlefont: { color: FONT_CLR } },
+      },
+    },
+    {
+      x: tipX, y: tipZ, mode: 'markers', name: 'Крайняя точка (в XZ)',
+      marker: { color: '#ef4444', size: 11, symbol: 'diamond', line: { color: '#fff', width: 1 } },
+    },
+  ];
+
+  const lim = Math.max(s.a, s.c, P.a_norm, P.c_norm) * um * 1.1;
+  Plotly.newPlot('plt-shape', traces, {
+    ...plotLayout('', 'x (ось a), мкм', 'z (ось c), мкм'),
+    showlegend: true,
+    legend: { bgcolor: DARK_BG, bordercolor: GRID_CLR, borderwidth: 1 },
+    xaxis: { title: 'x (ось a), мкм', range: [-lim, lim], gridcolor: GRID_CLR, zerolinecolor: GRID_CLR },
+    yaxis: { title: 'z (ось c), мкм', range: [-lim, lim], scaleanchor: 'x', scaleratio: 1, gridcolor: GRID_CLR, zerolinecolor: GRID_CLR },
+  }, { responsive: true, displaylogo: false });
+
+  // маркер текущего N на графике E(N)
+  const eln = document.getElementById('plt-EN');
+  if (eln && eln.data) {
+    Plotly.relayout('plt-EN', {
+      shapes: [{
+        type: 'line', x0: N, x1: N, yref: 'paper', y0: 0, y1: 1,
+        line: { color: '#9ca3af', width: 1, dash: 'dot' },
+      }],
+    });
+  }
+}
+
+// запуск
+recompute();
+</script>
+
+</body>
+</html>

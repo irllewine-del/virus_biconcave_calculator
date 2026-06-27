@@ -1,0 +1,74 @@
+PHYSICAL PARAMETERS AND CONSTANTS
+================================================================================
+
+GEOMETRY
+--------
+Erythrocyte radius (R_ec)       4.0e-6 m       4 μm
+Virus radius (r_v)              100e-9 m       100 nm
+Virus count (N_viruses)         1545           particles
+
+CHARGES
+-------
+Virus charge (q_v)              40 e₀          +6.408e-18 C
+Erythrocyte charge (q_ec)       -100 e₀        -1.602e-17 C
+Total charge (system)           ~61700 e₀      positive
+
+MEDIUM PROPERTIES (Blood plasma)
+--------------------------------
+Relative permittivity (eps_r)   80
+Dielectric constant (k_eff)     1.124e8 N·m²/C²
+pH                              7.4
+Ionic strength (I)              0.15 M
+Temperature (T)                 310 K (37°C)
+
+FUNDAMENTAL CONSTANTS
+---------------------
+Elementary charge (e)           1.602176634e-19 C
+Coulomb constant (k₀)           8.9875517923e9 N·m²/C²
+Boltzmann constant (k_B)        1.380649e-23 J/K
+Permittivity of vacuum (eps_0)  8.8541878128e-12 F/m
+Avogadro number (N_A)           6.02214076e23 1/mol
+
+CALCULATED PARAMETERS
+---------------------
+Debye length (λ_D)              0.76 nm
+
+  Calculation:
+  λ_D = √(ε₀εᵣkᵦT / (2e²NₐI))
+      = √(8.854e-12 × 80 × 1.381e-23 × 310 /
+         (2 × (1.602e-19)² × 6.022e23 × 0.15))
+      ≈ 0.76 nm
+
+Mean virus spacing (empirical)   ~400 nm
+Coulomb screening distance       >> λ_D (exponential decay beyond 0.76 nm)
+
+POTENTIAL DEBYE-HÜCKEL
+======================
+φ(r) = (k_eff × q / r) × exp(-r / λ_D)
+
+For single virus at various distances:
+  r = 100 nm (self)      ~72 mV      (no screening yet)
+  r = 200 nm             ~36 mV      (weak screening)
+  r = 500 nm             ~0 mV       (exponential suppression)
+
+Self-potential of virus:
+  φ_self = k_eff × q_v / r_v = 1.124e8 × 6.408e-18 / 100e-9 ≈ 72 mV
+
+Background potential (erythrocyte):
+  φ_bg = k_eff × q_ec_changed / R_ec ≈ 5-10 mV
+
+FORCES
+======
+Repulsive Coulomb force between two viruses:
+  F(r) = (k_eff × q² / r²) × exp(-r / λ_D)
+
+At r = 500 nm:
+  F ≈ 10⁻²⁴ N (exponentially suppressed)
+
+INTERPRETATION
+==============
+- Debye length ~0.76 nm sets screening scale
+- Viruses beyond ~2-3 nm essentially decouple
+- System is in weak-interaction regime
+- No strong long-range ordering expected
+- Distribution approximately uniform due to soft repulsion

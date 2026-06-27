@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Моделирование потенциала вирусов на эритроцитах</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #0f1117;
+    color: #e0e0e0;
+    min-height: 100vh;
+  }
+
+  header {
+    background: #1a1d27;
+    border-bottom: 1px solid #2a2d3e;
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #ffffff;
+    letter-spacing: 0.02em;
+  }
+  header p {
+    font-size: 0.8rem;
+    color: #6b7280;
+    margin-top: 3px;
+  }
+  .nav-links { display: flex; gap: 14px; align-items: center; }
+  .nav-links a { color: #6b7280; text-decoration: none; font-size: 0.85rem;
+                 padding: 5px 12px; border-radius: 6px; border: 1px solid transparent; transition: all 0.15s; }
+  .nav-links a:hover { color: #e0e0e0; border-color: #2a2d3e; }
+  .nav-links a.active { color: #fff; background: #1e3a8a; border-color: #4f7af8; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    height: calc(100vh - 65px);
+  }
+
+  /* ── Панель параметров ── */
+  .sidebar {
+    background: #1a1d27;
+    border-right: 1px solid #2a2d3e;
+    overflow-y: auto;
+    padding: 20px 18px 32px;
+  }
+
+  .section-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 20px 0 10px;
+  }
+  .section-title:first-child { margin-top: 0; }
+
+  .field {
+    margin-bottom: 12px;
+  }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: #c0c4cc;
+    margin-bottom: 5px;
+  }
+  .field label span {
+    color: #6b7280;
+    font-size: 0.75rem;
+  }
+  .field label span#label-a {
+    color: #c0c4cc;
+    font-size: 0.82rem;
+  }
+  .field input[type=number],
+  .field select {
+    width: 100%;
+    background: #0f1117;
+    border: 1px solid #2a2d3e;
+    border-radius: 6px;
+    color: #e0e0e0;
+    padding: 7px 10px;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input[type=number]:focus,
+  .field select:focus {
+    border-color: #4f7af8;
+  }
+
+  /* shape toggle */
+  .shape-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .shape-toggle button {
+    background: #0f1117;
+    border: 1px solid #2a2d3e;
+    border-radius: 6px;
+    color: #6b7280;
+    padding: 8px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .shape-toggle button.active {
+    background: #1e3a8a;
+    border-color: #4f7af8;
+    color: #ffffff;
+  }
+
+  #field-b, #field-c {
+    display: none;
+  }
+
+  /* кнопка запуска */
+  .run-btn {
+    width: 100%;
+    background: #2563eb;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 11px;
+    cursor: pointer;
+    margin-top: 20px;
+    transition: background 0.15s;
+    letter-spacing: 0.02em;
+  }
+  .run-btn:hover  { background: #1d4ed8; }
+  .run-btn:active { background: #1e40af; }
+  .run-btn:disabled { background: #374151; color: #6b7280; cursor: default; }
+
+  .spinner {
+    display: none;
+    text-align: center;
+    font-size: 0.8rem;
+    color: #6b7280;
+    margin-top: 10px;
+  }
+  .spinner.active { display: block; }
+
+  /* ── Основная область ── */
+  .main {
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+
+  /* пустое состояние */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #374151;
+    text-align: center;
+    gap: 10px;
+  }
+  .empty-state svg { opacity: 0.3; }
+  .empty-state p { font-size: 0.9rem; }
+
+  /* ошибка */
+  .error-box {
+    background: #1f0a0a;
+    border: 1px solid #7f1d1d;
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 0.78rem;
+    color: #fca5a5;
+    white-space: pre-wrap;
+    font-family: monospace;
+  }
+
+  /* статистика */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: #1a1d27;
+    border: 1px solid #2a2d3e;
+    border-radius: 8px;
+    padding: 13px 15px;
+  }
+  .stat-card .label {
+    font-size: 0.72rem;
+    color: #6b7280;
+    margin-bottom: 5px;
+  }
+  .stat-card .value {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #e0e0e0;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-card .unit {
+    font-size: 0.7rem;
+    color: #6b7280;
+    margin-left: 3px;
+  }
+
+  /* потенциалы / поле — две колонки */
+  .table-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .data-table {
+    background: #1a1d27;
+    border: 1px solid #2a2d3e;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .data-table .table-head {
+    background: #12151f;
+    padding: 9px 14px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #9ca3af;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .data-table table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .data-table td {
+    padding: 7px 14px;
+    font-size: 0.83rem;
+    border-top: 1px solid #2a2d3e;
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table td:first-child { color: #9ca3af; }
+  .data-table td:last-child  { color: #e0e0e0; text-align: right; }
+
+  /* графики */
+  .plot-section {
+    margin-bottom: 24px;
+  }
+  .plot-label {
+    font-size: 0.75rem;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 10px;
+  }
+  .plot-section img {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #2a2d3e;
+    display: block;
+  }
+
+  #plot-3d-container {
+    width: 100%;
+    height: 560px;
+    border-radius: 8px;
+    border: 1px solid #2a2d3e;
+    overflow: hidden;
+    background: #1a1d27;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Электростатический потенциал вирусов на эритроцитах</h1>
+    <p>Модель Дебая-Хюккеля · Сфера / Эллипсоид / Диск</p>
+  </div>
+  <div class="nav-links">
+    <a href="/" class="active">Потенциал вирусов</a>
+    <a href="/dynamics">Динамика</a>
+    <a href="/E_distribution">Распределение E</a>
+    <a href="/shape_evolution">Форма от N</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Панель параметров -->
+  <aside class="sidebar">
+
+    <div class="section-title">Форма эритроцита</div>
+    <div class="shape-toggle">
+      <button id="btn-sphere"    class="active" onclick="setShape('sphere')">Сфера</button>
+      <button id="btn-ellipsoid"              onclick="setShape('ellipsoid')">Эллипсоид</button>
+      <button id="btn-biconcave"              onclick="setShape('biconcave')">Диск</button>
+    </div>
+
+    <div class="section-title">Геометрия</div>
+
+    <div class="field">
+      <label><span id="label-a">Радиус R</span> <span>мкм</span></label>
+      <input type="number" id="p-a" value="4" step="0.1" min="0.1">
+    </div>
+    <div class="field" id="field-b">
+      <label>Полуось b (экватор Y) <span>мкм</span></label>
+      <input type="number" id="p-b" value="2.32" step="0.01" min="0.01">
+    </div>
+    <div class="field" id="field-c">
+      <label>Полуось c (толщина) <span>мкм</span></label>
+      <input type="number" id="p-c" value="1" step="0.1" min="0.1">
+    </div>
+
+    <div class="section-title">Вирусы</div>
+
+    <div class="field">
+      <label>Количество вирусов <span>шт.</span></label>
+      <input type="number" id="p-n" value="1545" step="1" min="1" max="5000">
+    </div>
+    <div class="field">
+      <label>Радиус вируса <span>нм</span></label>
+      <input type="number" id="p-rv" value="100" step="1" min="1">
+    </div>
+    <div class="field">
+      <label>Заряд вируса <span>e₀</span></label>
+      <input type="number" id="p-qv" value="40" step="1">
+    </div>
+    <div class="field">
+      <label>Заряд эритроцита <span>e₀</span></label>
+      <input type="number" id="p-qec" value="-100" step="1">
+    </div>
+
+    <div class="section-title">Среда (кровь)</div>
+
+    <div class="field">
+      <label>Диэл. проницаемость <span></span></label>
+      <input type="number" id="p-eps" value="80" step="1" min="1">
+    </div>
+    <div class="field">
+      <label>Ионная сила <span>М</span></label>
+      <input type="number" id="p-ionic" value="0.15" step="0.01" min="0.001">
+    </div>
+    <div class="field">
+      <label>Температура <span>К</span></label>
+      <input type="number" id="p-temp" value="310" step="1" min="200">
+    </div>
+
+    <button class="run-btn" id="run-btn" onclick="runSimulation()">Запустить расчёт</button>
+    <div class="spinner" id="spinner">Идёт расчёт…</div>
+
+  </aside>
+
+  <!-- Область результатов -->
+  <main class="main" id="main">
+    <div class="empty-state">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 8v4M12 16h.01"/>
+      </svg>
+      <p>Задайте параметры и нажмите «Запустить расчёт»</p>
+    </div>
+  </main>
+
+</div>
+
+<script>
+  let currentShape = 'sphere';
+
+  function setShape(s) {
+    currentShape = s;
+    document.getElementById('btn-sphere').classList.toggle('active', s === 'sphere');
+    document.getElementById('btn-ellipsoid').classList.toggle('active', s === 'ellipsoid');
+    document.getElementById('btn-biconcave').classList.toggle('active', s === 'biconcave');
+    document.getElementById('field-b').style.display = s === 'ellipsoid' ? 'block' : 'none';
+    document.getElementById('field-c').style.display = s === 'ellipsoid' ? 'block' : 'none';
+
+    const labels = {
+      sphere:    'Радиус R',
+      ellipsoid: 'Полуось a (экватор X)',
+      biconcave: 'Радиус клетки R0',
+    };
+    document.getElementById('label-a').textContent = labels[s];
+
+    // при выборе эллипсоида подставляем параметры патологии из работы
+    if (s === 'ellipsoid') {
+      document.getElementById('p-a').value = '5.06';
+      document.getElementById('p-b').value = '2.32';
+      document.getElementById('p-c').value = '0.20';
+    }
+  }
+
+  function val(id) { return document.getElementById(id).value; }
+
+  async function runSimulation() {
+    const btn = document.getElementById('run-btn');
+    const spinner = document.getElementById('spinner');
+    btn.disabled = true;
+    spinner.classList.add('active');
+
+    const payload = {
+      shape:          currentShape,
+      a:              parseFloat(val('p-a')),
+      b:              parseFloat(val('p-b')),
+      c:              parseFloat(val('p-c')),
+      n_viruses:      parseInt(val('p-n')),
+      r_virus:        parseFloat(val('p-rv')),
+      q_virus:        parseFloat(val('p-qv')),
+      q_ec:           parseFloat(val('p-qec')),
+      eps_r:          parseFloat(val('p-eps')),
+      ionic_strength: parseFloat(val('p-ionic')),
+      temperature:    parseFloat(val('p-temp')),
+    };
+
+    try {
+      const resp = await fetch('/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+
+      if (!data.ok) {
+        renderError(data.error);
+      } else {
+        renderResults(data, payload);
+      }
+    } catch(e) {
+      renderError(String(e));
+    } finally {
+      btn.disabled = false;
+      spinner.classList.remove('active');
+    }
+  }
+
+  function renderError(msg) {
+    document.getElementById('main').innerHTML =
+      `<div class="error-box">${escHtml(msg)}</div>`;
+  }
+
+  function renderResults(data, p) {
+    const s = data.stats;
+    const isEllipsoid = p.shape === 'ellipsoid';
+
+    let infoCards = `
+      <div class="stat-card">
+        <div class="label">Длина Дебая</div>
+        <div class="value">${s.lambda_D_nm}<span class="unit">нм</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Эффективный радиус</div>
+        <div class="value">${s.R_eff_um}<span class="unit">мкм</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Площадь поверхности</div>
+        <div class="value">${s.surface_um2}<span class="unit">мкм²</span></div>
+      </div>
+    `;
+
+    let latPlot = '';
+    if (isEllipsoid && data.img_lat) {
+      latPlot = `
+        <div class="plot-section">
+          <div class="plot-label">Потенциал по широте (экватор / полюсы)</div>
+          <img src="data:image/png;base64,${data.img_lat}">
+        </div>
+      `;
+    }
+
+    document.getElementById('main').innerHTML = `
+      <div class="stats-grid">${infoCards}</div>
+
+      <div class="table-grid">
+        <div class="data-table">
+          <div class="table-head">Потенциалы (В)</div>
+          <table>
+            <tr><td>Среднее</td><td>${fmt(s.phi_mean)}</td></tr>
+            <tr><td>Разброс</td><td>${fmt(s.phi_std)}</td></tr>
+            <tr><td>Минимум</td><td>${fmt(s.phi_min)}</td></tr>
+            <tr><td>Максимум</td><td>${fmt(s.phi_max)}</td></tr>
+            <tr><td>Медиана</td><td>${fmt(s.phi_median)}</td></tr>
+          </table>
+        </div>
+        <div class="data-table">
+          <div class="table-head">Напряжённость поля (В/м)</div>
+          <table>
+            <tr><td>Среднее</td><td>${fmt(s.E_mean)}</td></tr>
+            <tr><td>Разброс</td><td>${fmt(s.E_std)}</td></tr>
+            <tr><td>Минимум</td><td>${fmt(s.E_min)}</td></tr>
+            <tr><td>Максимум</td><td>${fmt(s.E_max)}</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="plot-section">
+        <div class="plot-label">Распределение потенциалов и напряжённости</div>
+        <img src="data:image/png;base64,${data.img_dist}">
+      </div>
+
+      <div class="plot-section">
+        <div class="plot-label">3D распределение вирусов — можно крутить мышью</div>
+        <div id="plot-3d-container"></div>
+      </div>
+
+      <div class="plot-section">
+        <div class="plot-label">3D распределение вирусов — статичная картинка</div>
+        ${data.img_3d
+          ? `<img src="data:image/png;base64,${data.img_3d}">`
+          : `<div style="padding:20px;color:#6b7280;font-size:0.85rem;border:1px solid #2a2d3e;border-radius:8px;">Не удалось сгенерировать статичную картинку</div>`
+        }
+      </div>
+
+      ${latPlot}
+    `;
+
+    // рендерим интерактивный 3D-график через Plotly
+    const p3d = data.plotly_3d;
+    Plotly.newPlot('plot-3d-container', p3d.data, p3d.layout, {
+      responsive: true,
+      displayModeBar: true,
+      modeBarButtonsToRemove: ['toImage'],
+      displaylogo: false,
+    });
+  }
+
+  function fmt(v) {
+    return Number(v).toExponential(3);
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+
+</body>
+</html>
